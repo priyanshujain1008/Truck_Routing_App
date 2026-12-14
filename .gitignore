@@ -1,0 +1,16 @@
+# Python / Django
+BackEnd/venv/
+__pycache__/
+*.pyc
+db.sqlite3
+.env
+
+# Node / React
+FrontEnd/node_modules/
+node_modules/
+dist/
+.vite/
+
+# IDE
+.vscode/
+.idea/

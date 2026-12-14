@@ -15,9 +15,14 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.environ.get('SECRET_KEY', 'django-insecure-dev-key-change-in-production-1234567890')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = False
+DEBUG = os.environ.get('DEBUG', 'False').lower() in ('true', '1', 'yes')
 
-ALLOWED_HOSTS = ['*']
+ALLOWED_HOSTS = [
+    'localhost',
+    '127.0.0.1',
+    '.vercel.app',  # Allows all Vercel subdomains
+    '.onrender.com',  # Allows all Render subdomains (if needed)
+]
 
 # Application definition
 INSTALLED_APPS = [
@@ -89,6 +94,7 @@ USE_TZ = True
 
 # Static files (CSS, JavaScript, Images)
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 # Default primary key field type
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
@@ -101,6 +107,15 @@ CORS_ALLOWED_ORIGINS = [
     "https://truck-routing-app.vercel.app",  # Vercel frontend URL
 ]
 
+# Allow credentials for CORS
+CORS_ALLOW_CREDENTIALS = True
+
 # API Keys loaded from environment variables
 MAPBOX_TOKEN = os.environ.get("MAPBOX_TOKEN")
 WEATHER_API_KEY = os.environ.get("WEATHER_API_KEY")
+
+# Vercel-specific settings
+if os.environ.get('VERCEL'):
+    # When running on Vercel, be more permissive
+    CORS_ALLOW_ALL_ORIGINS = True
+    ALLOWED_HOSTS = ['*']

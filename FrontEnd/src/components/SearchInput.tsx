@@ -19,7 +19,7 @@ export default function SearchInput({ label, value, onChange, placeholder }: Pro
   const [showSuggestions, setShowSuggestions] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout>>();
 
-  // Jab value change ho (from GPS ya default), toh query update karo
+  // When value changes (from GPS or default), update the query display
   useEffect(() => {
     if (value && !query) {
       const [lon, lat] = value.split(',');
@@ -51,6 +51,7 @@ export default function SearchInput({ label, value, onChange, placeholder }: Pro
 
   const selectSuggestion = (s: Suggestion) => {
     setQuery(s.display_name);
+    // Backend expects "lon,lat" format
     onChange(`${s.lon},${s.lat}`);
     setShowSuggestions(false);
     setSuggestions([]);

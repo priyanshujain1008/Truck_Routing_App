@@ -1,6 +1,6 @@
 {
-  "name": "Storm Navigator - Truck Routing",
-  "short_name": "StormNav",
+  "name": "Spotter.ai - Truck Routing",
+  "short_name": "Spotter.ai",
   "description": "Weather-aware 3D truck routing system",
   "start_url": "/",
   "display": "standalone",

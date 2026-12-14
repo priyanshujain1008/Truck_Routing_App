@@ -7,7 +7,7 @@
 
 body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
-  background-color: #0f172a; /* Clean dark theme background */
+  background-color: #0f172a;
   color: #f1f5f9;
   overflow-x: hidden;
   min-height: 100vh;
@@ -17,13 +17,16 @@ body {
 ::-webkit-scrollbar {
   width: 8px;
 }
+
 ::-webkit-scrollbar-track {
   background: #0f172a;
 }
+
 ::-webkit-scrollbar-thumb {
-  background: #f97316; /* Orange accent */
+  background: #f97316;
   border-radius: 4px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
   background: #ea580c;
 }

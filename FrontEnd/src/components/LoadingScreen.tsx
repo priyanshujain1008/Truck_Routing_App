@@ -54,6 +54,7 @@ export default function LoadingScreen({ language, origin, destination, error, on
         id: 'dash', type: 'line', source: 'line',
         paint: { 'line-color': '#ef4444', 'line-width': 5, 'line-dasharray': [2, 3], 'line-opacity': 0.9 },
       });
+
       let glow = false;
       const pulse = setInterval(() => {
         glow = !glow;
@@ -69,7 +70,6 @@ export default function LoadingScreen({ language, origin, destination, error, on
       new maplibregl.Marker({ element: mkPin('🚩') }).setLngLat(start).addTo(map);
       new maplibregl.Marker({ element: mkPin('🏁') }).setLngLat(end).addTo(map);
 
-      // ✅ RADAR = MARKER → hamesha flag ke saath, kabhi beech mein nahi
       const radarEl = document.createElement('div');
       radarEl.className = 'radar-overlay';
       radarEl.innerHTML = `
@@ -79,13 +79,12 @@ export default function LoadingScreen({ language, origin, destination, error, on
       const radar = new maplibregl.Marker({ element: radarEl, anchor: 'center' })
         .setLngLat(start).addTo(map);
 
-      // 3 sec 🚩 pe scan → fade → 🏁 pe scan
       radarTimer = setTimeout(() => {
-        radarEl.classList.add('radar-jump');          // fade out
+        radarEl.classList.add('radar-jump');
         map.flyTo({ center: end, zoom: 6, pitch: 50, duration: 2500 });
         setTimeout(() => {
-          radar.setLngLat(end);                       // teleport (no middle path)
-          radarEl.classList.remove('radar-jump');     // fade in at 🏁
+          radar.setLngLat(end);
+          radarEl.classList.remove('radar-jump');
         }, 400);
       }, 3000);
 
@@ -128,7 +127,7 @@ export default function LoadingScreen({ language, origin, destination, error, on
       </div>
       <div className="loading-truck-scene">
         <div className="loading-road">
-          <div className="road-line" /><div className="road-line" /><div className="road-line" />
+          <div className="road-line" /> <div className="road-line" /> <div className="road-line" />
         </div>
         <div className="big-truck-3d">🚛</div>
       </div>

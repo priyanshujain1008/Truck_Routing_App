@@ -5,24 +5,25 @@ export interface Checkpoint {
   lon: number;
   distance_miles: number;
   eta: string;
-  base_risk: RiskLevel;
+  weather: { windspeed: number; precip: number; snow: number };
+  weather_details: { wind: number; rain: number; snow: number };
+  risk: RiskLevel;
   final_risk: RiskLevel;
-  weather_details: {
-    wind: number;
-    rain: number;
-    snow: number;
-  };
+  base_risk: RiskLevel;
 }
 
 export interface Route {
   id: number;
-  geometry: {
-    type: string;
-    coordinates: [number, number][];
-  };
+  geometry: string; // Mapbox polyline6 string
   distance_miles: number;
-  duration_minutes: number;
+  duration_mins: number;
   checkpoints: Checkpoint[];
+  metrics: {
+    severe_miles: number;
+    high_miles: number;
+    no_travel_miles: number;
+    avg_risk: number;
+  };
   score: number;
 }
 

@@ -20,9 +20,13 @@ export default function App() {
     setError(null);
     setOrigin(o);
     setDestination(d);
+    
     try {
       const result = await evaluateRoutes({
-        origin: o, destination: d, departure_time: time, load_weight: weight,
+        origin: o,
+        destination: d,
+        departure_time: time,
+        load_weight: weight,
       });
       setData(result);
       setScreen('result');
@@ -31,8 +35,15 @@ export default function App() {
     }
   };
 
-  const handleRetry = () => { setError(null); setScreen('loading'); };
-  const handleClose = () => { setData(null); setScreen('input'); };
+  const handleRetry = () => {
+    setError(null);
+    setScreen('loading');
+  };
+
+  const handleClose = () => {
+    setData(null);
+    setScreen('input');
+  };
 
   return (
     <div className="app-container">

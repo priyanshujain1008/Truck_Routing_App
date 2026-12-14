@@ -18,11 +18,14 @@ const SLOGANS: Record<Language, string[]> = {
 
 export default function TripInput({ language, onSearch, isLoading }: Props) {
   const t = (key: TranslationKey) => translations[language][key];
-  const [origin, setOrigin] = useState('-87.6298,41.8781');
-  const [destination, setDestination] = useState('-104.9903,39.7392');
-  const [time, setTime] = useState('2026-12-14T08:00');
+  
+  // Default to Chicago -> Denver
+  const [origin, setOrigin] = useState('-87.6298,41.8781'); 
+  const [destination, setDestination] = useState('-104.9903,39.7392'); 
+  const [time, setTime] = useState('2026-12-15T08:00'); 
   const [weight, setWeight] = useState(45000);
   const [sloganIdx, setSloganIdx] = useState(0);
+  
   const slogans = SLOGANS[language];
 
   useEffect(() => {
@@ -30,20 +33,26 @@ export default function TripInput({ language, onSearch, isLoading }: Props) {
     return () => clearInterval(id);
   }, [slogans.length]);
 
-  const handleSubmit = (e: React.FormEvent) => { e.preventDefault(); onSearch(origin, destination, time, weight); };
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSearch(origin, destination, time, weight);
+  };
 
   const handleGPS = () => {
-    if (navigator.geolocation) navigator.geolocation.getCurrentPosition(
-      p => setOrigin(`${p.coords.longitude},${p.coords.latitude}`),
-      err => console.error(err));
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        p => setOrigin(`${p.coords.longitude},${p.coords.latitude}`),
+        err => console.error('GPS Error:', err)
+      );
+    }
   };
 
   return (
     <div className="hero-page">
       <div className="hero">
-        <h1 className="hero-title">STORM<span>NAV</span></h1>
+        <h1 className="hero-title">STORM <span>NAV</span></h1>
         <p className="hero-slogan" key={sloganIdx}>{slogans[sloganIdx]}</p>
-
+        
         <div className="hero-highway" aria-hidden="true">
           <span className="hw-cloud">⛈️</span>
           <span className="hw-truck">🚛</span>
@@ -51,10 +60,10 @@ export default function TripInput({ language, onSearch, isLoading }: Props) {
         </div>
 
         <div className="hero-features">
-          <div className="feat"><span>🛰️</span><b>Live Weather</b><small>25-mile checkpoints</small></div>
+          <div className="feat"><span>🛰️</span><b>Live Weather</b><small>10/25/50-mile checkpoints</small></div>
           <div className="feat"><span>🗺️</span><b>3 Routes</b><small>compared & ranked</small></div>
           <div className="feat"><span>🚛</span><b>3D Journey</b><small>real-time tracking</small></div>
-          <div className="feat"><span>📜</span><b>Risk Rules</b><small>wind · snow · load</small></div>
+          <div className="feat"><span>🌦️</span><b>Forecast Slider</b><small>0-48 hour heatmap</small></div>
         </div>
       </div>
 
@@ -66,10 +75,12 @@ export default function TripInput({ language, onSearch, isLoading }: Props) {
 
       <form onSubmit={handleSubmit} className="trip-input-form">
         <h2 className="form-title">{t('appTitle')}</h2>
+        
         <SearchInput label={t('startPlace')} value={origin} onChange={setOrigin} placeholder="e.g. Chicago, IL" />
         <button type="button" onClick={handleGPS} className="gps-btn">📍 {t('useCurrentLocation')}</button>
+        
         <SearchInput label={t('endPlace')} value={destination} onChange={setDestination} placeholder="e.g. Denver, CO" />
-
+        
         <div className="input-row">
           <div className="input-group">
             <label className="input-label">{t('departureTime')}</label>
@@ -81,12 +92,14 @@ export default function TripInput({ language, onSearch, isLoading }: Props) {
           </div>
         </div>
 
+        {/* ✅ PDF-Perfect Risk Rules */}
         <div className="rules-inline">
           <h4>📜 {language === 'hi' ? 'रूटिंग नियम' : 'How Risk Is Calculated'}</h4>
           <div className="rules-grid">
-            <div><b>🌬️ Wind:</b> &lt;25 Low · 25-35 Mod · 35-45 High · 45-50 Severe · &gt;50 No Travel</div>
-            <div><b>❄️ Snow:</b> &lt;2 Low · 2-6 Mod · 6-12 High · &gt;12 Severe</div>
-            <div><b>⚖️ Load:</b> &gt;40k = ×1.6 · 25-40k = ×1.3 · 10-25k = ×1.1</div>
+            <div><b>🌬️ Wind (mph):</b> &lt;25 Low · 25-34 Mod · 35-44 High · 45-54 Severe · ≥55 No Travel</div>
+            <div><b>🌧️ Rain (in/hr):</b> &lt;0.10 Low · 0.10-0.25 Mod · 0.25-0.50 High · 0.50-1.00 Severe · &gt;1.00 No Travel</div>
+            <div><b>❄️ Snow (in/hr):</b> &lt;0.5 Low · 0.5-1.0 Mod · 1.0-2.0 High · 2.0-3.0 Severe · &gt;3.0 No Travel</div>
+            <div><b>⚖️ Load Overrides:</b> ≥55mph → No Travel · 45-54mph + &gt;30k lbs → No Travel · 35-44mph + &gt;40k lbs → Severe</div>
           </div>
         </div>
 
@@ -98,7 +111,7 @@ export default function TripInput({ language, onSearch, isLoading }: Props) {
       <div className="stats-ticker">
         <div className="stat-item-ticker"><b>10,000+</b><small>Routes Analyzed</small></div>
         <div className="stat-item-ticker"><b>99.9%</b><small>Safety Score</small></div>
-        <div className="stat-item-ticker"><b>50+</b><small>Countries Covered</small></div>
+        <div className="stat-item-ticker"><b>50+</b><small>States Covered</small></div>
       </div>
     </div>
   );

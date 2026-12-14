@@ -1,7 +1,6 @@
 """
 Django settings for core project.
 """
-
 import os
 from pathlib import Path
 from dotenv import load_dotenv
@@ -13,16 +12,15 @@ load_dotenv()
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-dev-key-change-in-production-1234567890'
+SECRET_KEY = os.environ.get('SECRET_KEY', 'django-insecure-dev-key-change-in-production-1234567890')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = False
 
-ALLOWED_HOSTS = ['*'] # Allows all hosts for local development
+ALLOWED_HOSTS = ['*']
 
 # Application definition
 INSTALLED_APPS = [
-    # Default Django Apps (Required for admin and basic functionality)
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -30,28 +28,25 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     
-    # Third-party Apps
     'rest_framework',
     'corsheaders',
     
-    # Local Apps
     'routing',
 ]
 
 MIDDLEWARE = [
-    'corsheaders.middleware.CorsMiddleware', # MUST be at the top
+    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
-    'django.contrib.sessions.middleware.SessionMiddleware', # Fixes admin.E410
+    'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
-    'django.contrib.auth.middleware.AuthenticationMiddleware', # Fixes admin.E408
-    'django.contrib.messages.middleware.MessageMiddleware', # Fixes admin.E409
+    'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
 ROOT_URLCONF = 'core.urls'
 
-# TEMPLATES configuration (Fixes admin.E403)
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
@@ -103,8 +98,9 @@ CORS_ALLOWED_ORIGINS = [
     "http://localhost:5173",
     "http://localhost:3000",
     "http://127.0.0.1:5173",
+    "https://truck-routing-app.vercel.app",  # Vercel frontend URL
 ]
 
-# API Keys loaded from .env file
-MAPBOX_TOKEN = os.getenv("MAPBOX_TOKEN")
-WEATHER_API_KEY = os.getenv("WEATHER_API_KEY")
+# API Keys loaded from environment variables
+MAPBOX_TOKEN = os.environ.get("MAPBOX_TOKEN")
+WEATHER_API_KEY = os.environ.get("WEATHER_API_KEY")

@@ -315,6 +315,7 @@ export default function ResultScreen({
         <MapView
           routes={data.routes}
           activeRoute={activeRoute}
+          mapboxToken={data.meta?.mapbox_token}
           satellite={satellite}
           showHeatmap={showHeatmap}
           forecastHour={forecastHour}

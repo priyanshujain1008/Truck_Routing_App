@@ -155,6 +155,11 @@ def geocode(request):
     return JsonResponse({"results": results})
 
 
+@require_GET
+def map_config(request):
+    return JsonResponse({"mapbox_token": getattr(settings, "MAPBOX_TOKEN", "") or ""})
+
+
 @csrf_exempt
 @require_POST
 def get_routes(request):
@@ -343,6 +348,7 @@ def get_routes(request):
                 "departure_time": departure_time.isoformat(),
                 "load_weight": load_weight,
                 "sample_interval": sample_interval,
+                "mapbox_token": getattr(settings, "MAPBOX_TOKEN", "") or "",
             },
         })
     except ValueError as ve:

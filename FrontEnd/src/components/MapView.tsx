@@ -7,6 +7,7 @@ import { dominantIcon, formatETA, getChips, RISK_COLORS, RISK_ORDER } from '../u
 interface Props {
   routes: Route[];
   activeRoute: Route;
+  mapboxToken?: string;
   satellite: boolean;
   showHeatmap: boolean;
   forecastHour: number;
@@ -225,40 +226,57 @@ function buildRiskSegmentFeatures(
   return { type: 'FeatureCollection', features };
 }
 
-const COMBINED_STYLE = {
-  version: 8 as const,
-  sources: {
-    osm: {
-      type: 'raster' as const,
-      tiles: ['https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png'],
-      tileSize: 256,
-      maxzoom: 19,
-      attribution: '© OpenStreetMap © CARTO',
+const FALLBACK_OSM_TILES = ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'];
+const FALLBACK_SAT_TILES = [
+  'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/{z}/{y}/{x}.jpg',
+];
+
+function buildMapStyle(mapboxToken?: string) {
+  const token = (mapboxToken || '').trim();
+  const osmTiles = token
+    ? [`https://api.mapbox.com/styles/v1/mapbox/dark-v11/tiles/256/{z}/{x}/{y}?access_token=${token}`]
+    : ['https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png'];
+  const satTiles = token
+    ? [
+        `https://api.mapbox.com/styles/v1/mapbox/satellite-streets-v12/tiles/256/{z}/{x}/{y}?access_token=${token}`,
+      ]
+    : FALLBACK_SAT_TILES;
+
+  return {
+    version: 8 as const,
+    sources: {
+      osm: {
+        type: 'raster' as const,
+        tiles: osmTiles,
+        tileSize: token ? 256 : 512,
+        maxzoom: 19,
+        attribution: token ? '© Mapbox © OpenStreetMap' : '© OpenStreetMap © CARTO',
+      },
+      sat: {
+        type: 'raster' as const,
+        tiles: satTiles,
+        tileSize: 256,
+        maxzoom: token ? 19 : 14,
+        attribution: token ? '© Mapbox © Maxar' : '© Sentinel-2 cloudless by EOX',
+      },
     },
-    sat: {
-      type: 'raster' as const,
-      tiles: [
-        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-      ],
-      tileSize: 256,
-      attribution: '© Esri World Imagery',
-    },
-  },
-  layers: [
-    { id: 'bg', type: 'background' as const, paint: { 'background-color': '#08121a' } },
-    { id: 'osm-layer', type: 'raster' as const, source: 'osm' },
-    {
-      id: 'sat-layer',
-      type: 'raster' as const,
-      source: 'sat',
-      layout: { visibility: 'none' as const },
-    },
-  ],
-};
+    layers: [
+      { id: 'bg', type: 'background' as const, paint: { 'background-color': '#08121a' } },
+      { id: 'osm-layer', type: 'raster' as const, source: 'osm' },
+      {
+        id: 'sat-layer',
+        type: 'raster' as const,
+        source: 'sat',
+        layout: { visibility: 'none' as const },
+      },
+    ],
+  };
+}
 
 export default function MapView({
   routes,
   activeRoute,
+  mapboxToken,
   satellite,
   showHeatmap,
   forecastHour,
@@ -310,13 +328,28 @@ export default function MapView({
 
     const map = new maplibregl.Map({
       container: containerRef.current,
-      style: COMBINED_STYLE as any,
+      style: buildMapStyle(mapboxToken) as any,
       center: allCoords[0] || [-98, 39],
       zoom: 4.5,
       pitch: 42,
     });
     mapRef.current = map;
     map.addControl(new maplibregl.NavigationControl(), 'bottom-right');
+
+    let satFallbackApplied = false;
+    let osmFallbackApplied = false;
+    map.on('error', (ev: any) => {
+      const sid = ev?.sourceId;
+      if (sid === 'sat' && !satFallbackApplied) {
+        satFallbackApplied = true;
+        const satSrc = map.getSource('sat') as maplibregl.RasterTileSource | undefined;
+        satSrc?.setTiles(FALLBACK_SAT_TILES);
+      } else if (sid === 'osm' && !osmFallbackApplied) {
+        osmFallbackApplied = true;
+        const osmSrc = map.getSource('osm') as maplibregl.RasterTileSource | undefined;
+        osmSrc?.setTiles(FALLBACK_OSM_TILES);
+      }
+    });
 
     map.on('load', () => {
       if (mapRef.current !== map) return;
@@ -519,7 +552,7 @@ export default function MapView({
       mapRef.current = null;
       mapLoadedRef.current = false;
     };
-  }, [routes]);
+  }, [routes, mapboxToken]);
 
   // Sync active route, alternative routes, markers, and truck animation
   useEffect(() => {

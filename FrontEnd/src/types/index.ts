@@ -69,6 +69,7 @@ export interface RouteResponseMeta {
   departure_time?: string;
   load_weight?: number;
   sample_interval?: SampleInterval;
+  mapbox_token?: string;
 }
 
 export interface RouteResponse {

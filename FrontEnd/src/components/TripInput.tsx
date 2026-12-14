@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { SampleInterval } from '../types';
 import { translations, Language, TranslationKey } from '../utils/i18n';
+import { IconCrosshair, IconWeight } from './Icons';
 import SearchInput from './SearchInput';
 
 interface Props {
@@ -152,7 +153,8 @@ export default function TripInput({ language, onSearch, isLoading }: Props) {
                 placeholder="City, state, or address..."
                 rightAction={
                   <button type="button" onClick={handleGPS} className="inline-action-btn">
-                    📍 {t('useCurrentLocation')}
+                    <IconCrosshair size={12} />
+                    <span>{t('useCurrentLocation')}</span>
                   </button>
                 }
               />
@@ -238,7 +240,7 @@ export default function TripInput({ language, onSearch, isLoading }: Props) {
             </div>
 
             <div className={`load-notice ${weight > 30000 ? 'elevated' : ''}`}>
-              <span>⚖️</span>
+              <IconWeight size={15} />
               <span>{loadRuleNotice}</span>
             </div>
 

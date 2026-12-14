@@ -14,6 +14,7 @@ interface Props {
   isPlaying: boolean;
   simSpeed: number;
   replayToken: number;
+  fitRouteToken?: number;
   focusCheckpoint: { idx: number; token: number } | null;
   onSelectRoute?: (routeId: number) => void;
   onArrive?: () => void;
@@ -261,7 +262,7 @@ function buildMapStyle(mapboxToken?: string) {
       },
     },
     layers: [
-      { id: 'bg', type: 'background' as const, paint: { 'background-color': '#08121a' } },
+      { id: 'bg', type: 'background' as const, paint: { 'background-color': '#090c12' } },
       { id: 'osm-layer', type: 'raster' as const, source: 'osm' },
       {
         id: 'sat-layer',
@@ -283,6 +284,7 @@ export default function MapView({
   isPlaying,
   simSpeed,
   replayToken,
+  fitRouteToken = 0,
   focusCheckpoint,
   onSelectRoute,
   onArrive,
@@ -659,18 +661,18 @@ export default function MapView({
         if (!isEnd && !isElevated && idx % stride !== 0) return;
 
         const el = document.createElement('div');
-        el.className = 'cp-marker';
+        el.className = `cp-marker ${isElevated ? 'cp-marker-elevated' : cp.final_risk === 'Moderate' ? 'cp-marker-mod' : 'cp-marker-low'}`;
         el.style.borderColor = RISK_COLORS[cp.final_risk] || RISK_COLORS.Low;
         el.textContent = dominantIcon(cp);
         const marker = new maplibregl.Marker({ element: el })
           .setLngLat([cp.lon, cp.lat])
-          .setPopup(new maplibregl.Popup({ offset: 22, closeButton: false }).setHTML(popupHTML(cp)))
+          .setPopup(new maplibregl.Popup({ offset: 20, closeButton: false }).setHTML(popupHTML(cp)))
           .addTo(map);
         markersRef.current.push(marker);
         cpMarkersMapRef.current.set(idx, marker);
       });
 
-      // Origin & Destination pins
+      // Origin & Destination pins (offset cleanly above endpoint & truck icon)
       if (coords.length > 0) {
         const mkPin = (label: string, cls: string) => {
           const el = document.createElement('div');
@@ -679,12 +681,20 @@ export default function MapView({
           return el;
         };
         markersRef.current.push(
-          new maplibregl.Marker({ element: mkPin('ORIGIN', 'origin-pin'), anchor: 'bottom' })
+          new maplibregl.Marker({
+            element: mkPin('ORIGIN', 'origin-pin'),
+            anchor: 'bottom',
+            offset: [0, -28],
+          })
             .setLngLat(coords[0])
             .addTo(map)
         );
         markersRef.current.push(
-          new maplibregl.Marker({ element: mkPin('DEST', 'dest-pin'), anchor: 'bottom' })
+          new maplibregl.Marker({
+            element: mkPin('DEST', 'dest-pin'),
+            anchor: 'bottom',
+            offset: [0, -28],
+          })
             .setLngLat(coords[coords.length - 1])
             .addTo(map)
         );
@@ -716,7 +726,7 @@ export default function MapView({
 
         const applyProgress = (f: number) => {
           try {
-            map.setPaintProperty('active-route-trail', 'line-gradient', gradient('#38bdf8', f));
+            map.setPaintProperty('active-route-trail', 'line-gradient', gradient('#22d3ee', f));
           } catch {
             /* ignore */
           }
@@ -834,6 +844,22 @@ export default function MapView({
     const src = map.getSource('heatmap-data') as maplibregl.GeoJSONSource | undefined;
     src?.setData(buildHeatmapFeatures(activeRoute, forecastHour));
   }, [forecastHour, activeRoute]);
+
+  // Re-fit full route corridor on user click
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapLoadedRef.current || fitRouteToken === 0) return;
+    const coords = decodePolyline6(activeRoute.geometry);
+    if (!coords.length) return;
+    const bounds = new maplibregl.LngLatBounds();
+    coords.forEach(c => bounds.extend(c));
+    const isMobile = window.innerWidth < 900;
+    map.fitBounds(bounds, {
+      padding: { top: 90, bottom: isMobile ? 220 : 120, left: 60, right: 60 },
+      pitch: 42,
+      duration: 850,
+    });
+  }, [fitRouteToken, activeRoute.geometry]);
 
   // Focus & open popup when user clicks a checkpoint in the sidebar
   useEffect(() => {

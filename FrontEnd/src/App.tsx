@@ -7,6 +7,9 @@ import { RouteResponse, SampleInterval, TripParams } from './types';
 import { Language } from './utils/i18n';
 import './App.css';
 
+const isRawCoords = (s?: string) =>
+  Boolean(s && /^\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*$/.test(s));
+
 export default function App() {
   const [language, setLanguage] = useState<Language>('en');
   const [screen, setScreen] = useState<'input' | 'loading' | 'result'>('input');
@@ -100,8 +103,16 @@ export default function App() {
           language={language}
           onLanguageChange={setLanguage}
           data={data}
-          originLabel={data.meta?.origin_label || labels.origin}
-          destLabel={data.meta?.destination_label || labels.destination}
+          originLabel={
+            !isRawCoords(data.meta?.origin_label) && data.meta?.origin_label
+              ? data.meta.origin_label
+              : labels.origin || data.meta?.origin_label || ''
+          }
+          destLabel={
+            !isRawCoords(data.meta?.destination_label) && data.meta?.destination_label
+              ? data.meta.destination_label
+              : labels.destination || data.meta?.destination_label || ''
+          }
           onClose={handleClose}
         />
       )}

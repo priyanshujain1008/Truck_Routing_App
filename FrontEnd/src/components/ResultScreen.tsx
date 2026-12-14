@@ -1,7 +1,28 @@
 import { useState, useRef, useEffect, useMemo, CSSProperties } from 'react';
 import { RouteResponse, Checkpoint, RiskLevel } from '../types';
 import { translations, Language, TranslationKey } from '../utils/i18n';
-import { formatDuration, formatETA, getChips, RISK_COLORS, RISK_ORDER } from '../utils/weather';
+import {
+  formatDuration,
+  formatETA,
+  getChips,
+  RISK_COLORS,
+  RISK_ORDER,
+} from '../utils/weather';
+import {
+  IconClock,
+  IconCrosshair,
+  IconLayers,
+  IconPin,
+  IconRadar,
+  IconRain,
+  IconShield,
+  IconSnow,
+  IconStar,
+  IconSun,
+  IconThermometer,
+  IconWeight,
+  IconWind,
+} from './Icons';
 import MapView from './MapView';
 import RulesPanel from './RulesPanel';
 
@@ -14,18 +35,44 @@ interface Props {
   onClose: () => void;
 }
 
+const formatPlace = (raw: string): string => {
+  const s = (raw || '').trim();
+  const coordMatch = s.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+  if (coordMatch) {
+    const lon = Number(coordMatch[1]);
+    const lat = Number(coordMatch[2]);
+    const ns = lat >= 0 ? 'N' : 'S';
+    const ew = lon >= 0 ? 'E' : 'W';
+    return `${Math.abs(lat).toFixed(2)}°${ns}, ${Math.abs(lon).toFixed(2)}°${ew}`;
+  }
+  return s.split(',')[0].trim() || s;
+};
+
+const ChipIcon = ({ label }: { label: string }) => {
+  if (label === 'Snow') return <IconSnow size={12} />;
+  if (label === 'Rain') return <IconRain size={12} />;
+  if (label === 'Wind') return <IconWind size={12} />;
+  return <IconSun size={12} />;
+};
+
 const Chips = ({ cp }: { cp: Checkpoint }) => (
   <div className="wx-chips">
     {cp.weather_details.temp_f !== null && cp.weather_details.temp_f !== undefined && (
-      <span className="wx-chip temp-chip">🌡️ {cp.weather_details.temp_f}°F</span>
+      <span className="wx-chip temp-chip">
+        <IconThermometer size={12} />
+        <span>{cp.weather_details.temp_f}°F</span>
+      </span>
     )}
     {getChips(cp).map(c => (
       <span
         key={c.label}
         className="wx-chip"
-        style={{ borderColor: `${RISK_COLORS[c.level]}66`, color: RISK_COLORS[c.level] }}
+        style={{ borderColor: `${RISK_COLORS[c.level]}55`, color: RISK_COLORS[c.level] }}
       >
-        {c.icon} {c.label} {c.value}
+        <ChipIcon label={c.label} />
+        <span>
+          {c.label} {c.value}
+        </span>
       </span>
     ))}
   </div>
@@ -45,12 +92,14 @@ export default function ResultScreen({
   const [showHeatmap, setShowHeatmap] = useState(true);
   const [showRules, setShowRules] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(true);
+  const [onlyElevated, setOnlyElevated] = useState(false);
 
   const [arrived, setArrived] = useState(false);
   const [progress, setProgress] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [simSpeed, setSimSpeed] = useState<number>(1);
   const [replayToken, setReplayToken] = useState(0);
+  const [fitRouteToken, setFitRouteToken] = useState(0);
 
   const [activeRouteId, setActiveRouteId] = useState(data.recommended_route_id);
   const [liveCp, setLiveCp] = useState<Checkpoint | null>(null);
@@ -60,7 +109,7 @@ export default function ResultScreen({
   const [forecastHour, setForecastHour] = useState(0);
   const [forecastPlaying, setForecastPlaying] = useState(false);
 
-  const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const itemRefs = useRef<Record<number, HTMLDivElement | null>>({});
 
   const activeRoute = useMemo(
     () => data.routes.find(r => r.id === activeRouteId) || data.routes[0],
@@ -69,7 +118,6 @@ export default function ResultScreen({
 
   const riskColor = liveCp ? RISK_COLORS[liveCp.final_risk] : '#10b981';
 
-  // Auto-advance forecast timeline when forecastPlaying is enabled
   useEffect(() => {
     if (!forecastPlaying) return;
     const id = setInterval(() => {
@@ -78,7 +126,6 @@ export default function ResultScreen({
     return () => clearInterval(id);
   }, [forecastPlaying]);
 
-  // Keep active checkpoint scrolled into view during simulation
   useEffect(() => {
     if (arrived) return;
     itemRefs.current[liveIdx]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -92,6 +139,7 @@ export default function ResultScreen({
     setLiveIdx(0);
     setIsPlaying(true);
     setFocusCheckpoint(null);
+    setOnlyElevated(false);
   };
 
   const handleReplay = () => {
@@ -105,7 +153,6 @@ export default function ResultScreen({
     setSimSpeed(s => (s === 1 ? 2 : s === 2 ? 4 : 1));
   };
 
-  // Compute corridor weather summary at the currently selected forecastHour
   const forecastSummary = useMemo(() => {
     const hms = activeRoute.heatmap_points || [];
     if (!hms.length) return null;
@@ -133,7 +180,31 @@ export default function ResultScreen({
     return { peakRisk, maxWind, maxRain, maxSnow, timeLabel };
   }, [activeRoute, forecastHour, data.meta?.departure_time]);
 
-  const shortPlace = (s: string) => s.split(',')[0].trim();
+  const elevatedCount = useMemo(
+    () => activeRoute.checkpoints.filter(c => c.final_risk !== 'Low').length,
+    [activeRoute.checkpoints]
+  );
+
+  const visibleCheckpoints = useMemo(() => {
+    const mapped = activeRoute.checkpoints.map((cp, idx) => ({ cp, idx }));
+    return onlyElevated ? mapped.filter(x => x.cp.final_risk !== 'Low') : mapped;
+  }, [activeRoute.checkpoints, onlyElevated]);
+
+  const riskBreakdown = useMemo(() => {
+    const total = Math.max(activeRoute.distance_miles, 1);
+    const m = activeRoute.metrics;
+    const low = m.low_miles ?? Math.max(0, total - (m.moderate_miles || 0) - m.high_miles - m.severe_miles - m.no_travel_miles);
+    const mod = m.moderate_miles ?? 0;
+    return [
+      { key: 'Low', val: low, color: RISK_COLORS.Low },
+      { key: 'Moderate', val: mod, color: RISK_COLORS.Moderate },
+      { key: 'High', val: m.high_miles, color: RISK_COLORS.High },
+      { key: 'Severe', val: m.severe_miles, color: RISK_COLORS.Severe },
+      { key: 'No Travel', val: m.no_travel_miles, color: RISK_COLORS['No Travel'] },
+    ].map(s => ({ ...s, pct: (s.val / total) * 100 }));
+  }, [activeRoute]);
+
+  const isActiveRec = activeRoute.id === data.recommended_route_id;
 
   return (
     <div className="result-dashboard">
@@ -146,6 +217,7 @@ export default function ResultScreen({
           </span>
         </div>
 
+        {/* Fixed Top Header */}
         <div className="sidebar-top">
           <div className="sidebar-brand-row">
             <div className="brand-lockup compact">
@@ -180,85 +252,153 @@ export default function ResultScreen({
 
           <div className="trip-meta-banner">
             <div className="trip-od">
-              <span className="od-city">{shortPlace(originLabel)}</span>
-              <span className="od-arrow">→</span>
-              <span className="od-city">{shortPlace(destLabel)}</span>
+              <span className="od-city" title={originLabel}>
+                {formatPlace(originLabel)}
+              </span>
+              <span className="od-arrow" aria-hidden="true">→</span>
+              <span className="od-city" title={destLabel}>
+                {formatPlace(destLabel)}
+              </span>
             </div>
             <div className="trip-pills">
-              <span>⚖️ {(data.meta?.load_weight ?? 0).toLocaleString()} lb</span>
-              <span>📍 Every {data.meta?.sample_interval ?? 25} mi</span>
-              {data.meta?.departure_time && <span>🕒 {formatETA(data.meta.departure_time)}</span>}
+              <span>
+                <IconWeight size={12} />
+                {(data.meta?.load_weight ?? 0).toLocaleString()} lb
+              </span>
+              <span>
+                <IconPin size={12} />
+                Every {data.meta?.sample_interval ?? 25} mi
+              </span>
+              {data.meta?.departure_time && (
+                <span>
+                  <IconClock size={12} />
+                  {formatETA(data.meta.departure_time)}
+                </span>
+              )}
             </div>
           </div>
         </div>
 
-        <div className="sidebar-scroll">
-          {data.recommendation_reason && (
-            <div className="rec-insight-box">
-              <div className="rec-insight-title">⭐ {t('whyRecommended')}</div>
-              <p>{data.recommendation_reason}</p>
-            </div>
-          )}
-
-          <div className="section-heading">
-            <span>All Route Options ({data.routes.length})</span>
-            <small>Click card or map line</small>
-          </div>
-
-          <div className="route-cards-list">
+        {/* Pinned Route Comparison Dock (always visible while scrolling checkpoints) */}
+        <div className="route-switcher-dock">
+          <div className="route-tabs-grid" role="tablist" aria-label="Route Options">
             {data.routes.map((r, index) => {
               const isSelected = r.id === activeRoute.id;
               const isRec = r.id === data.recommended_route_id;
+              const tabRiskColor =
+                r.metrics.no_travel_miles > 0
+                  ? RISK_COLORS['No Travel']
+                  : r.metrics.severe_miles > 0
+                  ? RISK_COLORS.Severe
+                  : r.metrics.high_miles > 0
+                  ? RISK_COLORS.High
+                  : RISK_COLORS.Low;
+
               return (
                 <button
                   key={r.id}
                   type="button"
+                  role="tab"
+                  aria-selected={isSelected}
                   onClick={() => handleSelectRoute(r.id)}
-                  className={`route-card-btn ${isSelected ? 'active' : ''}`}
+                  className={`route-tab-pill ${isSelected ? 'active' : ''}`}
                 >
-                  <div className="rc-head">
-                    <div className="rc-title-wrap">
-                      <span className="rc-num">
-                        {r.name || `Route ${index + 1}`}
+                  <div className="rt-top">
+                    <span className="rt-name">
+                      <i className="rt-dot" style={{ background: tabRiskColor }} />
+                      {r.name || `Route ${index + 1}`}
+                    </span>
+                    {isRec && (
+                      <span className="rt-star" title={t('recommended')}>
+                        <IconStar size={11} />
                       </span>
-                      {isRec && <span className="rc-rec-badge">⭐ {t('recommended')}</span>}
-                    </div>
-                    <span className="rc-score">Risk {r.metrics.avg_risk.toFixed(2)}</span>
-                  </div>
-
-                  {r.summary && <div className="rc-summary">{r.summary}</div>}
-
-                  <div className="rc-stats">
-                    <span>📏 {r.distance_miles} mi</span>
-                    <span>⏱️ {formatDuration(r.duration_mins)}</span>
-                    <span>📌 {r.checkpoints.length} pts</span>
-                  </div>
-
-                  <div className="rc-risk-pills">
-                    {r.metrics.no_travel_miles > 0 && (
-                      <span className="rk-pill nt">No Travel: {r.metrics.no_travel_miles} mi</span>
                     )}
-                    <span className={`rk-pill ${r.metrics.severe_miles > 0 ? 'sev' : 'ok'}`}>
-                      Severe: {r.metrics.severe_miles} mi
-                    </span>
-                    <span className={`rk-pill ${r.metrics.high_miles > 0 ? 'high' : 'ok'}`}>
-                      High: {r.metrics.high_miles} mi
-                    </span>
+                  </div>
+                  <div className="rt-metrics">
+                    <span>{r.distance_miles} mi</span>
+                    <span>·</span>
+                    <span>{formatDuration(r.duration_mins)}</span>
+                  </div>
+                  <div className="rt-risk-line">
+                    Risk {r.metrics.avg_risk.toFixed(2)}
                   </div>
                 </button>
               );
             })}
           </div>
 
-          <div className="section-heading">
-            <span>
-              {t('checkpoints')} ({activeRoute.checkpoints.length})
-            </span>
-            {liveCp && !arrived && <span className="cp-live-tag">● LIVE TRACK</span>}
+          <div className="active-route-card">
+            <div className="arc-head">
+              <div className="arc-title-group">
+                <span className="arc-name">{activeRoute.name || 'Selected Route'}</span>
+                {isActiveRec && (
+                  <span className="rc-rec-badge">
+                    <IconStar size={10} /> {t('recommended')}
+                  </span>
+                )}
+              </div>
+              <span className="arc-score">Avg Risk {activeRoute.metrics.avg_risk.toFixed(2)}/5</span>
+            </div>
+
+            {activeRoute.summary && <div className="arc-summary">{activeRoute.summary}</div>}
+
+            <div className="risk-spectrum-bar" title="Corridor risk distribution by mileage">
+              {riskBreakdown.map(seg =>
+                seg.pct > 0 ? (
+                  <div
+                    key={seg.key}
+                    className="risk-spectrum-seg"
+                    style={{ width: `${seg.pct}%`, background: seg.color }}
+                    title={`${seg.key}: ${seg.val.toFixed(1)} mi (${seg.pct.toFixed(0)}%)`}
+                  />
+                ) : null
+              )}
+            </div>
+
+            <div className="rc-risk-pills">
+              {activeRoute.metrics.no_travel_miles > 0 && (
+                <span className="rk-pill nt">No Travel: {activeRoute.metrics.no_travel_miles} mi</span>
+              )}
+              <span className={`rk-pill ${activeRoute.metrics.severe_miles > 0 ? 'sev' : 'ok'}`}>
+                Severe: {activeRoute.metrics.severe_miles} mi
+              </span>
+              <span className={`rk-pill ${activeRoute.metrics.high_miles > 0 ? 'high' : 'ok'}`}>
+                High: {activeRoute.metrics.high_miles} mi
+              </span>
+              <span className="rk-pill neutral">{activeRoute.checkpoints.length} checkpoints</span>
+            </div>
+
+            {isActiveRec && data.recommendation_reason && (
+              <div className="rec-insight-inline">
+                <span className="rec-tag">{t('whyRecommended')}:</span> {data.recommendation_reason}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Independently Scrollable Checkpoints Rail */}
+        <div className="checkpoints-scroll">
+          <div className="section-heading sticky-cp-head">
+            <div className="sh-left">
+              <span>
+                {t('checkpoints')} ({visibleCheckpoints.length})
+              </span>
+              {liveCp && !arrived && <span className="cp-live-tag">● LIVE</span>}
+            </div>
+
+            {elevatedCount > 0 && (
+              <button
+                type="button"
+                className={`cp-filter-btn ${onlyElevated ? 'active' : ''}`}
+                onClick={() => setOnlyElevated(v => !v)}
+              >
+                {onlyElevated ? 'Show All' : `Alerts (${elevatedCount})`}
+              </button>
+            )}
           </div>
 
           <div className="checkpoints-timeline">
-            {activeRoute.checkpoints.map((cp, idx) => {
+            {visibleCheckpoints.map(({ cp, idx }) => {
               const isLive = idx === liveIdx && !arrived;
               const cpColor = RISK_COLORS[cp.final_risk];
               return (
@@ -281,6 +421,14 @@ export default function ResultScreen({
                     }
                   }}
                 >
+                  <span
+                    className="cp-rail-node"
+                    style={{
+                      background: isLive ? cpColor : '#11151e',
+                      borderColor: cpColor,
+                      boxShadow: isLive ? `0 0 10px ${cpColor}` : undefined,
+                    }}
+                  />
                   <div className="cp-top">
                     <div className="cp-mile-eta">
                       <b>Mile {cp.distance_miles}</b>
@@ -289,9 +437,9 @@ export default function ResultScreen({
                     <span
                       className="risk-badge"
                       style={{
-                        background: `${cpColor}26`,
+                        background: `${cpColor}1f`,
                         color: cpColor,
-                        border: `1px solid ${cpColor}55`,
+                        border: `1px solid ${cpColor}4d`,
                       }}
                     >
                       {cp.final_risk}
@@ -301,7 +449,7 @@ export default function ResultScreen({
                   <Chips cp={cp} />
 
                   {cp.load_override && cp.override_reason && (
-                    <div className="cp-override-tag">⚖️ {cp.override_reason}</div>
+                    <div className="cp-override-tag">{cp.override_reason}</div>
                   )}
                 </div>
               );
@@ -322,6 +470,7 @@ export default function ResultScreen({
           isPlaying={isPlaying}
           simSpeed={simSpeed}
           replayToken={replayToken}
+          fitRouteToken={fitRouteToken}
           focusCheckpoint={focusCheckpoint}
           onSelectRoute={handleSelectRoute}
           onArrive={() => setArrived(true)}
@@ -339,21 +488,35 @@ export default function ResultScreen({
             className={`map-tool-btn ${satellite ? 'active' : ''}`}
             onClick={() => setSatellite(s => !s)}
           >
-            {satellite ? '🗺️ Street' : '🛰️ Satellite'}
+            <IconLayers size={14} />
+            <span>{satellite ? 'Street' : 'Satellite'}</span>
           </button>
           <button
             type="button"
             className={`map-tool-btn ${showHeatmap ? 'active' : ''}`}
             onClick={() => setShowHeatmap(h => !h)}
           >
-            🌦️ {t('heatmap')} {showHeatmap ? 'On' : 'Off'}
+            <IconRadar size={14} />
+            <span>
+              {t('heatmap')} {showHeatmap ? 'On' : 'Off'}
+            </span>
           </button>
           <button
             type="button"
             className={`map-tool-btn ${showRules ? 'active' : ''}`}
             onClick={() => setShowRules(r => !r)}
           >
-            📜 {t('rules')}
+            <IconShield size={14} />
+            <span>{t('rules')}</span>
+          </button>
+          <button
+            type="button"
+            className="map-tool-btn"
+            onClick={() => setFitRouteToken(n => n + 1)}
+            title="Fit full route corridor"
+          >
+            <IconCrosshair size={14} />
+            <span>Fit Route</span>
           </button>
         </div>
 
@@ -381,11 +544,11 @@ export default function ResultScreen({
                 className="pfill"
                 style={{
                   width: `${progress}%`,
-                  background: `linear-gradient(90deg, #0ea5e9, ${riskColor})`,
+                  background: `linear-gradient(90deg, #22d3ee, ${riskColor})`,
                 }}
               />
             </div>
-            <span className="sim-pct">{arrived ? '🏁 100%' : `${progress}%`}</span>
+            <span className="sim-pct">{arrived ? '100%' : `${progress}%`}</span>
           </div>
 
           {liveCp && !arrived && (
@@ -393,7 +556,7 @@ export default function ResultScreen({
               <span className="live-dot" style={{ background: riskColor }} />
               <span>
                 Ahead <b>Mile {liveCp.distance_miles}</b> ·{' '}
-                <b style={{ color: riskColor }}>{liveCp.final_risk}</b> · 💨{' '}
+                <b style={{ color: riskColor }}>{liveCp.final_risk}</b> ·{' '}
                 {liveCp.weather_details.wind} mph
               </span>
             </div>

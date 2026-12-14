@@ -24,19 +24,23 @@ def get_snow_risk(snow_in_hr: float) -> str:
     return "Low"
 
 def apply_load_rules(base_risk: str, wind_mph: float, load_weight_lbs: int) -> str:
-    final_risk = base_risk
     if wind_mph >= 55: return "No Travel"
     if 45 <= wind_mph <= 54 and load_weight_lbs > 30000: return "No Travel"
     if 35 <= wind_mph <= 44 and load_weight_lbs > 40000:
         if base_risk != "No Travel": return "Severe"
-    return final_risk
+    return base_risk
 
 def calculate_checkpoint_risk(weather_data: Dict[str, Any], load_weight_lbs: int) -> Dict[str, Any]:
     wind = weather_data.get("windspeed", 0)
-    rain = weather_data.get("precip", 0) 
-    snow = weather_data.get("snow", 0) 
+    rain = weather_data.get("precip", 0)
+    snow = weather_data.get("snow", 0)
     
-    base_risk = max(get_wind_risk(wind), get_rain_risk(rain), get_snow_risk(snow), key=lambda x: RISK_LEVELS.index(x))
+    risks = [get_wind_risk(wind), get_rain_risk(rain), get_snow_risk(snow)]
+    base_risk = max(risks, key=lambda x: RISK_LEVELS.index(x))
     final_risk = apply_load_rules(base_risk, wind, load_weight_lbs)
     
-    return {"base_risk": base_risk, "final_risk": final_risk, "weather_details": {"wind": wind, "rain": rain, "snow": snow}}
+    return {
+        "base_risk": base_risk,
+        "final_risk": final_risk,
+        "weather_details": {"wind": wind, "rain": rain, "snow": snow}
+    }

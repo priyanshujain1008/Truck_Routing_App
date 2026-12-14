@@ -3,5 +3,7 @@ from django.urls import path, include
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('api/', include('routing.urls')),
+    
+    # Route all API requests to the 'routing' app
+    path('api/', include('routing.urls')), 
 ]

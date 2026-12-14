@@ -3,7 +3,6 @@
 import os
 import sys
 
-
 def main():
     """Run administrative tasks."""
     os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'core.settings')
@@ -16,9 +15,8 @@ def main():
             "forget to activate a virtual environment?"
         ) from exc
     
-    # YE LINE SABSE IMPORTANT HAI! YE PAST CODE MEIN MISSING THI
+    # This is the engine that runs commands like 'runserver', 'migrate', etc.
     execute_from_command_line(sys.argv)
-
 
 if __name__ == '__main__':
     main()

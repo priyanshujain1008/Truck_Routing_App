@@ -1,6 +1,3 @@
-"""
-Django settings for core project.
-"""
 import os
 from pathlib import Path
 from dotenv import load_dotenv
@@ -8,7 +5,7 @@ from dotenv import load_dotenv
 # Load environment variables from .env file
 load_dotenv()
 
-# Build paths inside the project like this: BASE_DIR / 'subdir'.
+# Build paths inside the project
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # SECURITY WARNING: keep the secret key used in production secret!
@@ -20,8 +17,8 @@ DEBUG = os.environ.get('DEBUG', 'False').lower() in ('true', '1', 'yes')
 ALLOWED_HOSTS = [
     'localhost',
     '127.0.0.1',
-    '.vercel.app',  # Allows all Vercel subdomains
-    '.onrender.com',  # Allows all Render subdomains (if needed)
+    '.vercel.app',
+    '.onrender.com',
 ]
 
 # Application definition
@@ -33,14 +30,16 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     
+    # Third-party apps
     'rest_framework',
     'corsheaders',
     
+    # Local apps
     'routing',
 ]
 
 MIDDLEWARE = [
-    'corsheaders.middleware.CorsMiddleware',
+    'corsheaders.middleware.CorsMiddleware', # Must be at the top
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -99,23 +98,24 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 # Default primary key field type
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-# CORS Settings (Allows your React frontend to communicate with Django)
+# ==========================================
+# CORS Settings (For React Frontend)
+# ==========================================
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:5173",
     "http://localhost:3000",
     "http://127.0.0.1:5173",
-    "https://truck-routing-app.vercel.app",  # Vercel frontend URL
+    "https://truck-routing-app.vercel.app",  # Update with your actual Vercel URL
 ]
-
-# Allow credentials for CORS
 CORS_ALLOW_CREDENTIALS = True
 
-# API Keys loaded from environment variables
+# ==========================================
+# API Keys
+# ==========================================
 MAPBOX_TOKEN = os.environ.get("MAPBOX_TOKEN")
 WEATHER_API_KEY = os.environ.get("WEATHER_API_KEY")
 
-# Vercel-specific settings
+# Vercel-specific overrides
 if os.environ.get('VERCEL'):
-    # When running on Vercel, be more permissive
     CORS_ALLOW_ALL_ORIGINS = True
     ALLOWED_HOSTS = ['*']

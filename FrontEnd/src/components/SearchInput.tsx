@@ -1,84 +1,114 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, ReactNode } from 'react';
+import { geocodeLocations } from '../services/api';
+import { GeocodeResult } from '../types';
 
 interface Props {
   label: string;
   value: string;
-  onChange: (coords: string) => void;
+  displayValue?: string;
+  onChange: (value: string, label: string) => void;
   placeholder: string;
+  rightAction?: ReactNode;
 }
 
-interface Suggestion {
-  display_name: string;
-  lat: string;
-  lon: string;
-}
-
-export default function SearchInput({ label, value, onChange, placeholder }: Props) {
-  const [query, setQuery] = useState('');
-  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+export default function SearchInput({
+  label,
+  value,
+  displayValue,
+  onChange,
+  placeholder,
+  rightAction,
+}: Props) {
+  const [query, setQuery] = useState(displayValue || value || '');
+  const [suggestions, setSuggestions] = useState<GeocodeResult[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [activeIdx, setActiveIdx] = useState(-1);
   const debounceRef = useRef<ReturnType<typeof setTimeout>>();
 
-  // When value changes (from GPS or default), update the query display
   useEffect(() => {
-    if (value && !query) {
-      const [lon, lat] = value.split(',');
-      setQuery(`${lat}, ${lon}`);
+    if (displayValue !== undefined) {
+      setQuery(displayValue);
     }
-  }, [value]);
+  }, [displayValue]);
 
-  const handleSearch = async (text: string) => {
+  const handleSearch = (text: string) => {
     setQuery(text);
-    if (text.length < 3) {
+    setActiveIdx(-1);
+    onChange(text, text);
+
+    if (text.trim().length < 2) {
       setSuggestions([]);
+      setShowSuggestions(false);
       return;
     }
 
     clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(async () => {
-      try {
-        const res = await fetch(
-          `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(text)}&limit=5&addressdetails=1`
-        );
-        const data = await res.json();
-        setSuggestions(data);
-        setShowSuggestions(true);
-      } catch (err) {
-        console.error('Search error:', err);
-      }
-    }, 500);
+      setLoading(true);
+      const results = await geocodeLocations(text);
+      setLoading(false);
+      setSuggestions(results);
+      setShowSuggestions(results.length > 0);
+    }, 300);
   };
 
-  const selectSuggestion = (s: Suggestion) => {
+  const selectSuggestion = (s: GeocodeResult) => {
     setQuery(s.display_name);
-    // Backend expects "lon,lat" format
-    onChange(`${s.lon},${s.lat}`);
+    onChange(`${s.lon},${s.lat}`, s.display_name);
     setShowSuggestions(false);
     setSuggestions([]);
+    setActiveIdx(-1);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!showSuggestions || suggestions.length === 0) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveIdx(i => (i + 1) % suggestions.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIdx(i => (i <= 0 ? suggestions.length - 1 : i - 1));
+    } else if (e.key === 'Enter' && activeIdx >= 0) {
+      e.preventDefault();
+      selectSuggestion(suggestions[activeIdx]);
+    } else if (e.key === 'Escape') {
+      setShowSuggestions(false);
+    }
   };
 
   return (
     <div className="search-input-group">
-      <label className="input-label">{label}</label>
+      <div className="input-label-row">
+        <label className="input-label">{label}</label>
+        {rightAction}
+      </div>
       <div className="search-wrapper">
         <input
           type="text"
           value={query}
-          onChange={(e) => handleSearch(e.target.value)}
+          onChange={e => handleSearch(e.target.value)}
+          onKeyDown={handleKeyDown}
           onFocus={() => suggestions.length > 0 && setShowSuggestions(true)}
-          onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
+          onBlur={() => setTimeout(() => setShowSuggestions(false), 180)}
           className="input-field search-field"
           placeholder={placeholder}
+          autoComplete="off"
+          required
         />
+        {loading && <span className="search-spinner" aria-label="Searching" />}
         {showSuggestions && suggestions.length > 0 && (
-          <ul className="suggestions-list">
+          <ul className="suggestions-list" role="listbox">
             {suggestions.map((s, idx) => (
               <li
-                key={idx}
+                key={`${s.lon}-${s.lat}-${idx}`}
+                role="option"
+                aria-selected={idx === activeIdx}
                 onMouseDown={() => selectSuggestion(s)}
-                className="suggestion-item"
+                className={`suggestion-item ${idx === activeIdx ? 'active' : ''}`}
               >
-                📍 {s.display_name}
+                <span className="sug-pin">📍</span>
+                <span className="sug-text">{s.display_name}</span>
               </li>
             ))}
           </ul>

@@ -7,13 +7,17 @@ interface Props {
   language: Language;
   origin: string;
   destination: string;
+  originLabel: string;
+  destLabel: string;
   error: string | null;
   onRetry: () => void;
+  onEdit: () => void;
 }
 
 const parse = (s: string): [number, number] => {
   const [lon, lat] = s.split(',').map(Number);
-  return [lon || -98, lat || 39];
+  if (Number.isFinite(lon) && Number.isFinite(lat)) return [lon, lat];
+  return [-98, 39];
 };
 
 const OSM_STYLE = {
@@ -22,14 +26,24 @@ const OSM_STYLE = {
     osm: {
       type: 'raster' as const,
       tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-      tileSize: 256, maxzoom: 19,
+      tileSize: 256,
+      maxzoom: 19,
       attribution: '© OpenStreetMap contributors',
     },
   },
   layers: [{ id: 'osm', type: 'raster' as const, source: 'osm' }],
 };
 
-export default function LoadingScreen({ language, origin, destination, error, onRetry }: Props) {
+export default function LoadingScreen({
+  language,
+  origin,
+  destination,
+  originLabel,
+  destLabel,
+  error,
+  onRetry,
+  onEdit,
+}: Props) {
   const t = (key: TranslationKey) => translations[language][key];
   const mapDiv = useRef<HTMLDivElement>(null);
 
@@ -37,67 +51,53 @@ export default function LoadingScreen({ language, origin, destination, error, on
     if (error || !mapDiv.current) return;
     const start = parse(origin);
     const end = parse(destination);
-    let radarTimer: ReturnType<typeof setTimeout>;
+    let pulse: ReturnType<typeof setInterval>;
 
     const map = new maplibregl.Map({
       container: mapDiv.current,
       style: OSM_STYLE as any,
-      center: start, zoom: 5, pitch: 50,
+      center: [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2],
+      zoom: 4,
+      pitch: 40,
     });
 
     map.on('load', () => {
       map.addSource('line', {
         type: 'geojson',
-        data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [start, end] } },
+        data: {
+          type: 'Feature',
+          properties: {},
+          geometry: { type: 'LineString', coordinates: [start, end] },
+        },
       });
       map.addLayer({
-        id: 'dash', type: 'line', source: 'line',
-        paint: { 'line-color': '#ef4444', 'line-width': 5, 'line-dasharray': [2, 3], 'line-opacity': 0.9 },
+        id: 'dash',
+        type: 'line',
+        source: 'line',
+        paint: {
+          'line-color': '#f97316',
+          'line-width': 4,
+          'line-dasharray': [2, 3],
+          'line-opacity': 0.85,
+        },
       });
 
       let glow = false;
-      const pulse = setInterval(() => {
+      pulse = setInterval(() => {
         glow = !glow;
         if (map.getLayer('dash')) map.setPaintProperty('dash', 'line-opacity', glow ? 1 : 0.35);
-      }, 600);
+      }, 500);
 
-      const mkPin = (emoji: string) => {
-        const el = document.createElement('div');
-        el.className = 'map-pin';
-        el.textContent = emoji;
-        return el;
-      };
-      new maplibregl.Marker({ element: mkPin('🚩') }).setLngLat(start).addTo(map);
-      new maplibregl.Marker({ element: mkPin('🏁') }).setLngLat(end).addTo(map);
-
-      const radarEl = document.createElement('div');
-      radarEl.className = 'radar-overlay';
-      radarEl.innerHTML = `
-        <div class="radar-circle"></div>
-        <div class="radar-circle delay-1"></div>
-        <div class="radar-circle delay-2"></div>`;
-      const radar = new maplibregl.Marker({ element: radarEl, anchor: 'center' })
-        .setLngLat(start).addTo(map);
-
-      radarTimer = setTimeout(() => {
-        radarEl.classList.add('radar-jump');
-        map.flyTo({ center: end, zoom: 6, pitch: 50, duration: 2500 });
-        setTimeout(() => {
-          radar.setLngLat(end);
-          radarEl.classList.remove('radar-jump');
-        }, 400);
-      }, 3000);
-
-      setTimeout(() => {
-        const b = new maplibregl.LngLatBounds();
-        b.extend(start); b.extend(end);
-        map.fitBounds(b, { padding: { top: 140, bottom: 160, left: 80, right: 80 }, pitch: 45, duration: 2000 });
-      }, 6000);
-
-      return () => { clearInterval(pulse); clearTimeout(radarTimer); };
+      const b = new maplibregl.LngLatBounds();
+      b.extend(start);
+      b.extend(end);
+      map.fitBounds(b, { padding: 120, pitch: 40, duration: 1200 });
     });
 
-    return () => { map.remove(); };
+    return () => {
+      clearInterval(pulse);
+      map.remove();
+    };
   }, [origin, destination, error]);
 
   if (error) {
@@ -106,7 +106,14 @@ export default function LoadingScreen({ language, origin, destination, error, on
         <div className="error-card">
           <h3>{t('error')}</h3>
           <p>{error}</p>
-          <button onClick={onRetry} className="retry-btn">{t('retry')}</button>
+          <div className="error-actions">
+            <button onClick={onRetry} className="retry-btn">
+              {t('retry')}
+            </button>
+            <button onClick={onEdit} className="secondary-btn">
+              {t('editTrip')}
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -120,16 +127,13 @@ export default function LoadingScreen({ language, origin, destination, error, on
           <div className="pulsing-line" />
           <p className="loading-text">{t('searching')}</p>
           <div className="coordinates-display">
-            <span>🚩 {origin}</span>
-            <span>🏁 {destination}</span>
+            <span>Origin: {originLabel || origin}</span>
+            <span>Destination: {destLabel || destination}</span>
           </div>
+          <p className="loading-sub">
+            Generating 3 route options, calculating ETA checkpoints, and loading 48h corridor weather...
+          </p>
         </div>
-      </div>
-      <div className="loading-truck-scene">
-        <div className="loading-road">
-          <div className="road-line" /> <div className="road-line" /> <div className="road-line" />
-        </div>
-        <div className="big-truck-3d">🚛</div>
       </div>
     </div>
   );

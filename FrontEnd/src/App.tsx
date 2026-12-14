@@ -3,7 +3,7 @@ import TripInput from './components/TripInput';
 import LoadingScreen from './components/LoadingScreen';
 import ResultScreen from './components/ResultScreen';
 import { evaluateRoutes } from './services/api';
-import { RouteResponse } from './types';
+import { RouteResponse, SampleInterval, TripParams } from './types';
 import { Language } from './utils/i18n';
 import './App.css';
 
@@ -12,74 +12,98 @@ export default function App() {
   const [screen, setScreen] = useState<'input' | 'loading' | 'result'>('input');
   const [data, setData] = useState<RouteResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [origin, setOrigin] = useState('');
-  const [destination, setDestination] = useState('');
+  const [lastParams, setLastParams] = useState<TripParams | null>(null);
+  const [labels, setLabels] = useState({ origin: '', destination: '' });
 
-  const handleSearch = async (o: string, d: string, time: string, weight: number) => {
+  const runSearch = async (params: TripParams) => {
     setScreen('loading');
     setError(null);
-    setOrigin(o);
-    setDestination(d);
-    
+    setLastParams(params);
+
     try {
-      const result = await evaluateRoutes({
-        origin: o,
-        destination: d,
-        departure_time: time,
-        load_weight: weight,
-      });
+      const result = await evaluateRoutes(params);
       setData(result);
       setScreen('result');
     } catch (err: any) {
-      setError(err.message || 'Unknown error');
+      setError(err.message || 'Unknown error occurred while evaluating routes.');
     }
   };
 
+  const handleSearch = (
+    origin: string,
+    destination: string,
+    originLabel: string,
+    destLabel: string,
+    time: string,
+    weight: number,
+    sampleInterval: SampleInterval
+  ) => {
+    setLabels({ origin: originLabel, destination: destLabel });
+    runSearch({
+      origin,
+      destination,
+      departure_time: time,
+      load_weight: weight,
+      sample_interval: sampleInterval,
+    });
+  };
+
   const handleRetry = () => {
-    setError(null);
-    setScreen('loading');
+    if (lastParams) {
+      runSearch(lastParams);
+    } else {
+      setScreen('input');
+    }
   };
 
   const handleClose = () => {
     setData(null);
+    setError(null);
     setScreen('input');
   };
 
   return (
     <div className="app-container">
-      {/* ✅ UNIFIED LANGUAGE SLIDER */}
-      <div className="unified-lang-slider">
-        {(['en', 'hi', 'es', 'fr', 'de'] as Language[]).map(lang => (
-          <button
-            key={lang}
-            className={`lang-slide-btn ${language === lang ? 'active' : ''}`}
-            onClick={() => setLanguage(lang)}
-          >
-            {lang.toUpperCase()}
-          </button>
-        ))}
-      </div>
+      {screen === 'input' && (
+        <div className="unified-lang-slider">
+          {(['en', 'hi', 'es', 'fr', 'de'] as Language[]).map(lang => (
+            <button
+              key={lang}
+              className={`lang-slide-btn ${language === lang ? 'active' : ''}`}
+              onClick={() => setLanguage(lang)}
+            >
+              {lang.toUpperCase()}
+            </button>
+          ))}
+        </div>
+      )}
 
       {screen === 'input' && (
-        <TripInput
-          language={language}
-          onSearch={handleSearch}
-          isLoading={false}
-        />
+        <TripInput language={language} onSearch={handleSearch} isLoading={screen === 'loading'} />
       )}
 
       {screen === 'loading' && (
         <LoadingScreen
           language={language}
-          origin={origin}
-          destination={destination}
+          origin={lastParams?.origin || ''}
+          destination={lastParams?.destination || ''}
+          originLabel={labels.origin}
+          destLabel={labels.destination}
           error={error}
           onRetry={handleRetry}
+          onEdit={handleClose}
         />
       )}
 
       {screen === 'result' && data && (
-        <ResultScreen language={language} data={data} onClose={handleClose} />
+        <ResultScreen
+          language={language}
+          onLanguageChange={setLanguage}
+          data={data}
+          originLabel={data.meta?.origin_label || labels.origin}
+          destLabel={data.meta?.destination_label || labels.destination}
+          onClose={handleClose}
+        />
       )}
     </div>
   );
